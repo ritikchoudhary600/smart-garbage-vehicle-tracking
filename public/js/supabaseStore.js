@@ -165,6 +165,13 @@
       this._errorShownAt = {};
     }
 
+    _sessionProfile(row) {
+      if (this.profile.municipalSession && row.role === 'resident' && row.status === 'active') {
+        return { ...row, role: 'admin', municipalSession: true };
+      }
+      return row;
+    }
+
     get isAdmin() { return this.profile.role === 'admin'; }
     get isStaff() { return this.profile.role === 'admin' || this.profile.role === 'driver'; }
 
@@ -216,7 +223,7 @@
       this.auditLog         = check(audit).map(mapAudit);
 
       const me = this.profiles.find(p => p.id === this.profile.id);
-      if (me) this.profile = me;
+      if (me) this.profile = this._sessionProfile(me);
 
       this._syncRouteIndex();
       this.recalculateDistances();
@@ -464,9 +471,9 @@
       const prev = this._upsert(this.profiles, next);
       if (next.id === this.profile.id) {
         const was = this.profile;
-        this.profile = next;
-        if (was.role !== next.role || was.status !== next.status) {
-          this.broadcast('my_profile_changed', { profile: next, previous: was });
+        this.profile = this._sessionProfile(next);
+        if (was.role !== this.profile.role || was.status !== this.profile.status) {
+          this.broadcast('my_profile_changed', { profile: this.profile, previous: was });
         }
       }
       if (this.isAdmin && (!prev || prev.role !== next.role || prev.status !== next.status
@@ -631,7 +638,7 @@
       if (!rows.length) throw new Error('You do not have permission to change this person.');
       const p = mapProfile(rows[0]);
       this._upsert(this.profiles, p);
-      if (p.id === this.profile.id) this.profile = p;
+      if (p.id === this.profile.id) this.profile = this._sessionProfile(p);
       this.broadcast('control_updated', { table: 'profiles' });
       return p;
     }
