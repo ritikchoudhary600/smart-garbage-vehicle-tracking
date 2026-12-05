@@ -2,7 +2,7 @@
  * auth.js — Sign-in gate, Admin Login, and app start-up
  *
  * With Supabase configured:
- *   - "Sign in with Google" (Supabase Auth, PKCE flow) for Residents & Drivers
+ *   - "Sign in with Google" (Supabase Auth, PKCE flow) for residents, drivers and approved municipal admins
  *   - "Admin sign in" (Supabase Auth Email/Password + backend role check via `me()`)
  *     exclusively for active Admins; public admin registration is never allowed.
  * Without Supabase configured:
@@ -17,6 +17,7 @@
   const cfg = window.APP_CONFIG || {};
   const configured = Boolean(cfg.supabaseUrl && cfg.supabaseKey);
   const DEMO_KEY = 'sgt.demoSession';
+  const ADMIN_OAUTH_KEY = 'sgt.adminGoogleLogin';
   const ADMIN_HASHES = new Set(['#admin', '#control', '#admin-login']);
 
   const byId = (id) => document.getElementById(id);
@@ -34,6 +35,16 @@
   window.Auth = Auth;
 
   let adminLoginInFlight = false;
+
+  let municipalClient;
+  function makeClient(municipal = false, detectSessionInUrl = true) {
+    const auth = { flowType: 'pkce', persistSession: true, autoRefreshToken: true, detectSessionInUrl };
+    if (municipal) {
+      auth.storageKey = 'sgt.municipal.' + new URL(cfg.supabaseUrl).hostname;
+      auth.storage = sessionStorage;
+    }
+    return window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseKey, { auth });
+  }
 
   /* ── Gate screens ─────────────────────────────────────────────────────── */
   function showGate(state, { message = '', email = '' } = {}) {
@@ -71,6 +82,7 @@
   }
 
   function setAdminBusy(busy) {
+    byId('btn-admin-google').disabled = busy;
     const btn = byId('btn-admin-login-submit');
     if (!btn) return;
     btn.disabled = busy;
@@ -154,46 +166,70 @@
       const { data, error } = await Auth.client.rpc('me');
       if (error) throw new Error(window.SupabaseStore.friendlyError(error));
       const profile = window.SupabaseStore.mapProfile(data);
+      if (Auth.client === municipalClient && profile.role === 'resident' && profile.status === 'active') {
+        const approval = await Auth.client.rpc('open_municipal_admin_session');
+        if (approval.error) throw new Error(window.SupabaseStore.friendlyError(approval.error));
+        if (approval.data === true) {
+          profile.role = 'admin';
+          profile.municipalSession = true;
+        }
+      }
       Auth.profile = profile;
       Auth.mode = 'supabase';
+      if (targetHash === '#admin' || window.location.hash === '#admin-login') {
+        if (profile.role !== 'admin' || profile.status !== 'active') {
+          adminLoginInFlight = true;
+          try {
+            const { error } = await Auth.client.auth.signOut({ scope: 'local' });
+            if (error) throw error;
+          } finally {
+            adminLoginInFlight = false;
+            Auth.session = null;
+            Auth.profile = null;
+            entering = false;
+          }
+          return openAdminLogin('This account does not have municipal admin access. Choose another account.');
+        }
+      }
       if (profile.status === 'suspended') { entering = false; return showGate('suspended', { email: profile.email }); }
       if (profile.role === 'pending')     { entering = false; return showGate('pending',   { email: profile.email }); }
-
-      // Protect #admin-login / #admin / #control from Resident & Driver sessions
-      if (window.location.hash === '#admin-login' && profile.role !== 'admin') {
-        await Auth.client.auth.signOut();
-        Auth.session = null;
-        Auth.profile = null;
-        entering = false;
-        return openAdminLogin(`Access denied: ${profile.email} has role "${profile.role}". Sign in with an Admin account.`);
-      }
 
       const route = window.AppDataStore.simulation.route;
       await launch(profile, new window.SupabaseStore(Auth.client, profile, route), targetHash);
     } catch (err) {
       entering = false;
       console.error(err);
-      showGate('signin', { message: `Could not open your account: ${err.message}` });
+      showGate(targetHash === '#admin' ? 'admin-signin' : 'signin', { message: `Could not open your account: ${err.message}` });
     }
   }
 
   /* ── Actions ──────────────────────────────────────────────────────────── */
-  async function signInWithGoogle() {
+  async function signInWithGoogle(admin = false) {
+    const gate = admin ? 'admin-signin' : 'signin';
     if (!configured) {
-      showGate('signin', {
+      showGate(gate, {
         message: 'Google sign-in turns on once Supabase is connected (see README, "Deploy on Supabase"). You can explore the Resident & Driver demo meanwhile.',
       });
       return;
     }
-    setBusy(true);
-    const { error } = await Auth.client.auth.signInWithOAuth({
-      provider: 'google',
-      options: {
-        redirectTo: window.location.origin + window.location.pathname,
-        queryParams: { prompt: 'select_account' },
-      },
-    });
-    if (error) showGate('signin', { message: error.message });
+    if (admin) setAdminBusy(true);
+    else setBusy(true);
+    try {
+      if (admin) sessionStorage.setItem(ADMIN_OAUTH_KEY, '1');
+      else sessionStorage.removeItem(ADMIN_OAUTH_KEY);
+      const client = admin ? (municipalClient ||= makeClient(true, false)) : (Auth.client === municipalClient ? makeClient(false, false) : Auth.client);
+      const { error } = await client.auth.signInWithOAuth({
+        provider: 'google',
+        options: {
+          redirectTo: window.location.origin + window.location.pathname,
+          queryParams: { prompt: 'select_account' },
+        },
+      });
+      if (error) throw error;
+    } catch (error) {
+      try { sessionStorage.removeItem(ADMIN_OAUTH_KEY); } catch { /* storage unavailable */ }
+      showGate(gate, { message: error.message });
+    }
   }
 
   async function handleAdminLoginSubmit(e) {
@@ -296,7 +332,7 @@
     if (window.DeviceAccess) window.DeviceAccess.stopLiveTracking();
     if (window.AppSimulatorEngine) window.AppSimulatorEngine.stop();
     forgetDemo();
-    if (Auth.mode !== 'demo' && configured && Auth.client) await Auth.client.auth.signOut();
+    if (Auth.mode !== 'demo' && configured && Auth.client) await Auth.client.auth.signOut({ scope: 'local' });
     window.location.replace(window.location.pathname);
   }
 
@@ -334,7 +370,8 @@
 
   /* ── Boot ─────────────────────────────────────────────────────────────── */
   async function start() {
-    byId('btn-google-signin').addEventListener('click', signInWithGoogle);
+    byId('btn-google-signin').addEventListener('click', () => signInWithGoogle());
+    byId('btn-admin-google').addEventListener('click', () => signInWithGoogle(true));
     byId('btn-demo').addEventListener('click', () => { launchDemo(); });
     document.querySelectorAll('.btn-gate-signout').forEach(b => b.addEventListener('click', signOut));
     byId('btn-gate-recheck').addEventListener('click', () => enter());
@@ -355,18 +392,27 @@
       return showGate('signin', { message: 'Could not load the sign-in library. Check your connection and reload.' });
     }
 
-    Auth.client = window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseKey, {
-      auth: { flowType: 'pkce', persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
-    });
-
     const params = new URLSearchParams(window.location.search);
-    const oauthError = params.get('error_description') || params.get('error');
+    const fragment = new URLSearchParams(window.location.hash.slice(1));
+    const oauthError = params.get('error_description') || params.get('error')
+      || fragment.get('error_description') || fragment.get('error');
+    let adminCallback = false;
+    try {
+      adminCallback = Boolean(params.has('code') || oauthError)
+        && sessionStorage.getItem(ADMIN_OAUTH_KEY) === '1';
+      sessionStorage.removeItem(ADMIN_OAUTH_KEY);
+    } catch { /* no remembered intent */ }
+    const callbackGate = adminCallback ? 'admin-signin' : 'signin';
+
+    const municipalRestore = wantsAdminGate && sessionStorage.getItem('sgt.municipal.' + new URL(cfg.supabaseUrl).hostname);
+    Auth.client = (adminCallback || municipalRestore)
+      ? (municipalClient = makeClient(true)) : makeClient();
 
     showGate('loading');
     const { data, error } = await Auth.client.auth.getSession();
     cleanUrl();
-    if (oauthError) return showGate('signin', { message: `Google sign-in did not complete: ${oauthError}` });
-    if (error) return showGate('signin', { message: error.message });
+    if (oauthError) return showGate(callbackGate, { message: `Google sign-in did not complete: ${oauthError}` });
+    if (error) return showGate(callbackGate, { message: error.message });
 
     Auth.client.auth.onAuthStateChange((event, session) => {
       if (Auth.mode === 'demo' || adminLoginInFlight) return;
@@ -381,8 +427,9 @@
     if (data.session) {
       forgetDemo();
       Auth.session = data.session;
-      return enter();
+      return enter(adminCallback || municipalRestore ? '#admin' : '');
     }
+    if (adminCallback) return openAdminLogin('Google sign-in did not complete. Please try again.');
     if (wantsAdminGate) return openAdminLogin();
     return demoRemembered() ? launchDemo() : showGate('signin');
   }

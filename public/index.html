@@ -83,11 +83,14 @@
           <ol>
             <li>Set <code>SUPABASE_URL</code> and <code>SUPABASE_ANON_KEY</code> in <code>.env</code> or Vercel environment variables.</li>
             <li>Apply the database migrations in <code>supabase/migrations/</code> (including RLS role policies).</li>
-            <li>Create the initial admin account in Supabase Auth (Email/Password) and promote it via SQL:<br>
+            <li>Sign in with Google or create an email/password account, then approve the intended municipal admin in Supabase:<br>
               <code>UPDATE public.profiles SET role = 'admin', status = 'active' WHERE email = '&lt;admin-email&gt;';</code>
             </li>
           </ol>
         </div>
+
+        <button type="button" class="google-btn" id="btn-admin-google">Continue with Google</button>
+        <p>Or sign in with your admin email and password</p>
 
         <form class="admin-login-form" id="admin-login-form" novalidate>
           <label class="field">
