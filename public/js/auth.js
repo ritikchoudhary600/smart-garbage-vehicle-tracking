@@ -3,7 +3,7 @@
  *
  * With Supabase configured:
  *   - "Sign in with Google" (Supabase Auth, PKCE flow) for residents, drivers and approved municipal admins
- *   - "Admin sign in" (Supabase Auth Email/Password + backend role check via `me()`)
+ *   - "Admin sign in" (Google OAuth + backend role check via `me()`)
  *     exclusively for active Admins; public admin registration is never allowed.
  * Without Supabase configured:
  *   - Resident, Driver & Split Demo remain accessible in offline demo mode (`role: 'demo'`).
@@ -82,30 +82,14 @@
   }
 
   function setAdminBusy(busy) {
-    byId('btn-admin-google').disabled = busy;
-    const btn = byId('btn-admin-login-submit');
-    if (!btn) return;
-    btn.disabled = busy;
-    btn.classList.toggle('is-busy', busy);
-    btn.textContent = busy ? 'Verifying credentials…' : 'Sign in to Admin Dashboard';
-  }
-
-  function clearAdminFieldErrors() {
-    ['admin-login-email', 'admin-login-password'].forEach(id => {
-      const el = byId(id);
-      if (el) el.classList.remove('is-invalid');
-    });
-    ['admin-email-error', 'admin-password-error', 'admin-login-error'].forEach(id => {
-      const el = byId(id);
-      if (el) { el.textContent = ''; el.hidden = true; }
-    });
+    const button = byId('btn-admin-google');
+    button.disabled = busy;
+    button.classList.toggle('is-busy', busy);
   }
 
   function openAdminLogin(message = '') {
-    clearAdminFieldErrors();
     showGate('admin-signin', { message });
-    const emailEl = byId('admin-login-email');
-    if (emailEl) setTimeout(() => emailEl.focus(), 50);
+    byId('btn-admin-google').focus();
   }
 
   // Drop the OAuth ?code / ?error parameters once they have been handled
@@ -232,102 +216,6 @@
     }
   }
 
-  async function handleAdminLoginSubmit(e) {
-    e.preventDefault();
-    clearAdminFieldErrors();
-
-    const emailEl = byId('admin-login-email');
-    const passEl  = byId('admin-login-password');
-    const email   = emailEl ? emailEl.value.trim() : '';
-    const pass    = passEl ? passEl.value : '';
-
-    let valid = true;
-    if (!email) {
-      byId('admin-email-error').textContent = 'Admin email is required.';
-      byId('admin-email-error').hidden = false;
-      emailEl.classList.add('is-invalid');
-      valid = false;
-    } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      byId('admin-email-error').textContent = 'Enter a valid email address.';
-      byId('admin-email-error').hidden = false;
-      emailEl.classList.add('is-invalid');
-      valid = false;
-    }
-
-    if (!pass) {
-      byId('admin-password-error').textContent = 'Password is required.';
-      byId('admin-password-error').hidden = false;
-      passEl.classList.add('is-invalid');
-      valid = false;
-    }
-    if (!valid) return;
-
-    if (!configured) {
-      const errBox = byId('admin-login-error');
-      errBox.textContent = 'Backend authentication is not configured. Configure Supabase environment variables and an Admin user first (see instructions above).';
-      errBox.hidden = false;
-      return;
-    }
-
-    setAdminBusy(true);
-    adminLoginInFlight = true;
-    try {
-      const { data, error } = await Auth.client.auth.signInWithPassword({ email, password: pass });
-      if (error) {
-        const errBox = byId('admin-login-error');
-        errBox.textContent = /invalid login credentials/i.test(error.message)
-          ? 'Invalid admin email or password.'
-          : error.message;
-        errBox.hidden = false;
-        return;
-      }
-
-      // Verify Admin role via backend RPC & RLS before opening dashboard
-      const { data: meData, error: meError } = await Auth.client.rpc('me');
-      if (meError) throw new Error(window.SupabaseStore.friendlyError(meError));
-      const profile = window.SupabaseStore.mapProfile(meData);
-
-      if (profile.status === 'suspended') {
-        await Auth.client.auth.signOut();
-        Auth.session = null;
-        Auth.profile = null;
-        const errBox = byId('admin-login-error');
-        errBox.textContent = 'This account is suspended. Contact your municipal administrator.';
-        errBox.hidden = false;
-        return;
-      }
-
-      if (profile.role !== 'admin') {
-        await Auth.client.auth.signOut();
-        Auth.session = null;
-        Auth.profile = null;
-        const errBox = byId('admin-login-error');
-        errBox.textContent = `Access denied: Account role is "${profile.role}". Only authorized Admins can access the Municipal Admin Dashboard.`;
-        errBox.hidden = false;
-        return;
-      }
-
-      forgetDemo();
-      Auth.session = data.session;
-      passEl.value = '';
-      if (window.app) {
-        // Reload cleanly into full Admin view if demo was previously mounted
-        history.replaceState(null, '', '#admin');
-        window.location.reload();
-        return;
-      }
-      await enter('#admin');
-    } catch (err) {
-      console.error(err);
-      const errBox = byId('admin-login-error');
-      errBox.textContent = err.message || 'Could not complete admin sign-in.';
-      errBox.hidden = false;
-    } finally {
-      adminLoginInFlight = false;
-      setAdminBusy(false);
-    }
-  }
-
   async function signOut() {
     if (window.DeviceAccess) window.DeviceAccess.stopLiveTracking();
     if (window.AppSimulatorEngine) window.AppSimulatorEngine.stop();
@@ -352,20 +240,6 @@
       });
     }
 
-    const pwToggle = byId('btn-toggle-admin-password');
-    const pwInput  = byId('admin-login-password');
-    if (pwToggle && pwInput) {
-      pwToggle.addEventListener('click', () => {
-        const show = pwInput.type === 'password';
-        pwInput.type = show ? 'text' : 'password';
-        pwToggle.setAttribute('aria-pressed', String(show));
-        pwToggle.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
-        pwToggle.title = show ? 'Hide password' : 'Show password';
-      });
-    }
-
-    const form = byId('admin-login-form');
-    if (form) form.addEventListener('submit', handleAdminLoginSubmit);
   }
 
   /* ── Boot ─────────────────────────────────────────────────────────────── */
