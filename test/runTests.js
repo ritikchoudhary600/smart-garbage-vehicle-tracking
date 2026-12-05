@@ -295,10 +295,10 @@ test('Frontend auth blocks demo/resident/driver from Admin Dashboard and exposes
 
   // Demo profile must not have role: 'admin'
   assert.ok(!/launchDemo[\s\S]*role:\s*['"]admin['"]/.test(authCode), 'Demo mode must not launch with admin role');
-  assert.ok(/signInWithPassword/.test(authCode), 'Admin login must use Supabase Auth signInWithPassword');
+  assert.ok(authCode.includes('signInWithGoogle(true)') && !authCode.includes('signInWithPassword'), 'Municipal sign-in uses Google only');
   assert.ok(/profile\.role\s*!==\s*['"]admin['"]/.test(authCode), 'Admin login must verify admin role');
   assert.ok(/demo:\s*\[\s*['"]resident['"],\s*['"]driver['"],\s*['"]split['"]\s*\]/.test(appCode), 'Demo views must exclude admin & control');
-  assert.ok(/id="admin-login-form"/.test(htmlCode) && /id="btn-toggle-admin-password"/.test(htmlCode), 'Admin login form and show/hide password toggle must exist');
+  assert.ok(htmlCode.includes('id="btn-admin-google"') && !htmlCode.includes('id="admin-login-form"'), 'Show Google sign-in without a password form');
   assert.ok(!/admin-signup|admin-register/i.test(htmlCode), 'Public admin registration must not exist');
 });
 
