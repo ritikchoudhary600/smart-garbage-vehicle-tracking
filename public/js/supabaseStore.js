@@ -312,6 +312,23 @@
 
     /* ── Realtime ───────────────────────────────────────────────────────── */
     _subscribe() {
+      // Realtime does not carry the dashboard's REST header. Refresh its
+      // scoped snapshot so admin-only changes also reach the control panel.
+      if (this.profile.municipalSession) {
+        let refreshing = false;
+        window.setInterval(async () => {
+          if (document.hidden || refreshing) return;
+          refreshing = true;
+          try {
+            await this.load();
+            this.broadcast('control_updated', { table: 'dashboard' });
+          } catch (error) {
+            this._reportError('Could not refresh dashboard', error);
+          } finally {
+            refreshing = false;
+          }
+        }, 15000);
+      }
       const ch = this.client.channel('sgt-live');
       const on = (table, handler) => ch.on('postgres_changes', { event: '*', schema: 'public', table }, (payload) => {
         try { handler(payload); } catch (err) { console.error(`Realtime ${table} handler failed`, err); }
