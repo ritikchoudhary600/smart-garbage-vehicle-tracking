@@ -166,6 +166,9 @@
     }
 
     _sessionProfile(row) {
+      if (this.profile.regularAdminView && row.role === 'admin' && row.status === 'active') {
+        return { ...row, role: 'driver', regularAdminView: true };
+      }
       if (this.profile.municipalSession && ['resident', 'driver'].includes(row.role) && row.status === 'active') {
         return { ...row, role: 'admin', municipalSession: true };
       }
