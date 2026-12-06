@@ -60,7 +60,6 @@
         <div class="gate-demo">
           <div class="gate-or"><span>or</span></div>
           <button class="btn btn-quiet gate-demo-btn" id="btn-demo" type="button">Explore Resident &amp; Driver demo</button>
-          <button class="btn btn-outline gate-admin-btn" id="btn-open-admin-login" type="button">Municipal Admin sign in</button>
           <p class="gate-note">Try Resident, Driver and Split views with sample data. The Municipal Admin Dashboard requires verified Admin login.</p>
         </div>
 
@@ -69,27 +68,6 @@
           <li><strong>Drivers</strong> share GPS and work the pickup queue</li>
           <li><strong>Municipal staff</strong> authenticate as Admin to manage people, fleet and settings</li>
         </ul>
-      </div>
-
-      <!-- Admin Sign In -->
-      <div class="gate-pane" data-pane="admin-signin">
-        <div class="eyebrow">Protected municipal portal</div>
-        <h1 class="gate-title">Admin <em>sign in</em></h1>
-        <p class="gate-lede">Sign in with your approved municipal Google account.</p>
-
-        <div class="admin-setup-notice" id="admin-backend-notice" hidden>
-          <strong>Backend authentication is not configured</strong>
-          <p>Static demo mode has no authentication server, so Admin login cannot verify credentials securely on the frontend. To enable real Admin access:</p>
-          <ol>
-            <li>Set <code>SUPABASE_URL</code> and <code>SUPABASE_ANON_KEY</code> in <code>.env</code> or Vercel environment variables.</li>
-            <li>Apply the database migrations in <code>supabase/migrations/</code> (including RLS role policies).</li>
-            <li>Enable Google sign-in and approve the municipal account in Supabase.</li>
-          </ol>
-        </div>
-
-        <button type="button" class="google-btn" id="btn-admin-google">Continue with Google</button>
-        <p class="gate-error" id="admin-login-error" role="alert" hidden></p>
-        <button type="button" class="btn btn-quiet" id="btn-back-signin">Back</button>
       </div>
 
       <!-- Waiting for approval -->
@@ -156,7 +134,7 @@
       </nav>
 
       <div class="topbar-actions">
-        <button class="btn btn-outline btn-xs demo-admin-btn" id="btn-topbar-admin-login" type="button" title="Sign in as Municipal Admin">Admin login</button>
+        <button class="btn btn-outline btn-xs" id="btn-open-municipal" type="button" hidden>Open Municipal Admin Dashboard</button>
         <button class="demo-pill" id="btn-demo-pill" type="button" title="Sample data in this tab only. Nothing is saved or shared. Click to leave the demo and sign in.">Demo</button>
         <div class="quiet-pill" title="Loudspeaker announcements replaced by quiet geofenced alerts">
           <span class="live-dot" aria-hidden="true"></span>
