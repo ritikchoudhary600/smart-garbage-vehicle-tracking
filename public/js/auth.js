@@ -126,7 +126,11 @@
         }
       } else {
         const approval = await Auth.client.rpc('can_open_municipal_dashboard');
-        byId('btn-open-municipal').hidden = approval.error || approval.data !== true;
+        byId('btn-open-municipal').hidden = Boolean(approval.error) || approval.data !== true;
+        if (profile.role === 'admin') {
+          profile.regularAdminView = true;
+          profile.role = 'driver';
+        }
       }
       const route = window.AppDataStore.simulation.route;
       await launch(profile, new window.SupabaseStore(Auth.client, profile, route), targetHash);
