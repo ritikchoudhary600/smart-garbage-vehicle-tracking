@@ -236,15 +236,8 @@
 
     _switchRole(role) {
       if (role === 'admin-login' || ((role === 'admin' || role === 'control') && this.role !== 'admin')) {
-        if (this.isDemo) {
-          if (window.Auth && window.Auth.openAdminLogin) {
-            window.Auth.openAdminLogin();
-            return;
-          }
-        } else {
-          this._showToast('Admin access required', 'Residents and drivers cannot access the Municipal Admin Dashboard.', 'error');
-          role = this.views[0];
-        }
+        this._showToast('Admin access required', 'Open the dashboard from an approved account.', 'error');
+        role = this.views[0];
       }
       if (!this.views.includes(role)) role = this.views[0];
       this.currentRole = role;
@@ -499,8 +492,6 @@
       });
       byId('btn-sign-out').addEventListener('click', () => window.Auth.signOut());
       byId('btn-demo-pill').addEventListener('click', () => window.Auth.signOut());   // leave the demo
-      const topbarAdminBtn = byId('btn-topbar-admin-login');
-      if (topbarAdminBtn) topbarAdminBtn.addEventListener('click', () => window.Auth.openAdminLogin());
       const adminLogoutBtn = byId('btn-admin-logout');
       if (adminLogoutBtn) adminLogoutBtn.addEventListener('click', () => window.Auth.signOut());
       byId('btn-open-permissions').addEventListener('click', () => {
