@@ -150,7 +150,7 @@
       const { data, error } = await Auth.client.rpc('me');
       if (error) throw new Error(window.SupabaseStore.friendlyError(error));
       const profile = window.SupabaseStore.mapProfile(data);
-      if (Auth.client === municipalClient && profile.role === 'resident' && profile.status === 'active') {
+      if (Auth.client === municipalClient && ['resident', 'driver'].includes(profile.role) && profile.status === 'active') {
         const approval = await Auth.client.rpc('open_municipal_admin_session');
         if (approval.error) throw new Error(window.SupabaseStore.friendlyError(approval.error));
         if (approval.data === true) {
