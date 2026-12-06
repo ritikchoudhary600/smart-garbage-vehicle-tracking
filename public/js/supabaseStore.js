@@ -166,7 +166,7 @@
     }
 
     _sessionProfile(row) {
-      if (this.profile.municipalSession && row.role === 'resident' && row.status === 'active') {
+      if (this.profile.municipalSession && ['resident', 'driver'].includes(row.role) && row.status === 'active') {
         return { ...row, role: 'admin', municipalSession: true };
       }
       return row;
