@@ -295,10 +295,10 @@ test('Frontend auth blocks demo/resident/driver from Admin Dashboard and exposes
 
   // Demo profile must not have role: 'admin'
   assert.ok(!/launchDemo[\s\S]*role:\s*['"]admin['"]/.test(authCode), 'Demo mode must not launch with admin role');
-  assert.ok(authCode.includes('signInWithGoogle(true)') && !authCode.includes('signInWithPassword'), 'Municipal sign-in uses Google only');
-  assert.ok(/profile\.role\s*!==\s*['"]admin['"]/.test(authCode), 'Admin login must verify admin role');
+  assert.ok(authCode.includes("provider: 'google'") && !authCode.includes('signInWithPassword'), 'Municipal sign-in uses Google only');
+  assert.ok(authCode.includes("rpc('open_municipal_admin_session')") && authCode.includes('result.data !== true'), 'Admin login must verify admin role');
   assert.ok(/demo:\s*\[\s*['"]resident['"],\s*['"]driver['"],\s*['"]split['"]\s*\]/.test(appCode), 'Demo views must exclude admin & control');
-  assert.ok(htmlCode.includes('id="btn-admin-google"') && !htmlCode.includes('id="admin-login-form"'), 'Show Google sign-in without a password form');
+  assert.ok(htmlCode.includes('id="btn-open-municipal"') && !htmlCode.includes('id="btn-admin-google"') && !htmlCode.includes('id="admin-login-form"'), 'Show Google sign-in without a password form');
   assert.ok(!/admin-signup|admin-register/i.test(htmlCode), 'Public admin registration must not exist');
 });
 
