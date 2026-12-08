@@ -981,8 +981,21 @@
     }
 
     /* ── Resident view (also feeds the split view) ─────────────────────── */
+    _residentVehicle() {
+      const v = this.state.vehicles[0];
+      if (this.isDemo) return v;
+      if (!v || v.trackingMode !== 'live_gps' || !Number.isFinite(v.lat) || !Number.isFinite(v.lon)) return null;
+      const age = Date.now() - Date.parse(v.lastUpdated);
+      return age >= -30000 && age <= 120000 ? v : null;
+    }
+
+    _liveResidentMap(id) {
+      return !this.isDemo && (id === 'resident-map-container' || id === 'split-map-container');
+    }
+
     _updateResidentView() {
-      const vehicle = this.state.vehicles[0];
+      const vehicle = this._residentVehicle();
+      setText('.resident-location-source', this.isDemo ? 'Demo' : vehicle ? 'Live GPS' : 'Waiting for driver location');
       const house   = this._selectedHouse();
       qsa('#resident-view, #split-view').forEach(v => v.classList.toggle('no-house', !house));
 
@@ -1013,7 +1026,7 @@
       const dist = vehicle && vehicle.lat != null ? house.distanceToVehicle : null;
       const arrived = dist != null && dist < ARRIVED_M;
       const [num, unit] = arrived ? ['0', 'm'] : distParts(dist);
-      const zoneStatus = computeZoneStatus(house, this.state.settings);
+      const zoneStatus = vehicle ? computeZoneStatus(house, this.state.settings) : { label: 'Location unavailable', code: 'outside' };
 
       setText('.val-res-name', house.residentName);
       setText('.val-res-house', `#${house.houseNo}`);
@@ -1029,7 +1042,7 @@
         el.textContent = zoneStatus.label;
         el.dataset.status = zoneStatus.code;
       });
-      qsa('.geofence-alert-box').forEach(box => box.classList.toggle('visible', !!house.isInGeofence));
+      qsa('.geofence-alert-box').forEach(box => box.classList.toggle('visible', !!vehicle && !!house.isInGeofence));
 
       // This household's own alert distance drives the track, legend and ring
       const radius = this._houseRadius(house);
@@ -1328,7 +1341,8 @@
     _mapFocus(id) {
       const NEAR_M = 5000;
       const near = (a, b, m) => window.GeoUtils.calculateHaversineDistance(a[0], a[1], b[0], b[1]) <= m;
-      const v = this.state.vehicles[0];
+      const liveResident = this._liveResidentMap(id);
+      const v = liveResident ? this._residentVehicle() : this.state.vehicles[0];
       const truck = v && v.lat != null ? [v.lat, v.lon] : null;
 
       if (id === 'resident-map-container' || id === 'split-map-container') {
@@ -1340,6 +1354,10 @@
           if (withTruck) pts.push(truck);
           return { points: pts, key: `${anchor.key}:${anchor.radius}:${withTruck}` };
         }
+      }
+      if (liveResident) {
+        return truck ? { points: [truck], key: `truck:${v.id}` }
+          : { points: [[-55, -160], [70, 160]], key: 'waiting' };
       }
       if (id === 'driver-map-container' && truck) {
         const stops = this.state.pickupRequests
@@ -1368,7 +1386,7 @@
         try {
           const [lat, lon] = this._mapFocus(id).points[0];
           const inst = window.MapManager.createMap(id, { lat, lon }, 15);
-          inst.drawRoute(fullRoute);
+          if (!this._liveResidentMap(id)) inst.drawRoute(fullRoute);
           this.maps[id] = inst;
         } catch (err) {
           console.warn(`Map init failed for ${id}:`, err);
@@ -1426,12 +1444,16 @@
         const focus = this._mapFocus(id);
         inst.setFocus(focus.points, focus.key);
         inst.setZoneRadius(isResidentMap ? ownRadius : null);
+        const liveResident = this._liveResidentMap(id);
+        const visibleTruck = liveResident ? this._residentVehicle() : vehicle;
         if (isResidentMap) {
-          inst.setHomeZone(anchor ? anchor.center : null, anchor ? anchor.radius : 500, anchor ? anchor.isAlert : false);
+          inst.setHomeZone(anchor ? anchor.center : null, anchor ? anchor.radius : 500, Boolean(visibleTruck && anchor && anchor.isAlert));
         }
-        if (opts) inst.updateVehicle(vehicle, opts);
+        if (opts && visibleTruck) inst.updateVehicle(visibleTruck, liveResident ? {} : opts);
         else inst.hideVehicle();
-        inst.updateHouses(houses, this.selectedHouseNo);
+        inst.updateHouses(liveResident && !visibleTruck
+          ? houses.map(h => ({ ...h, distanceToVehicle: null, isInGeofence: false }))
+          : houses, this.selectedHouseNo);
         inst.updatePickups(this.state.pickupRequests);
       }
     }
