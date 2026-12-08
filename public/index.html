@@ -76,6 +76,7 @@
         <h1 class="gate-title">Waiting for <em>approval</em></h1>
         <p class="gate-lede">You're signed in as <strong class="val-gate-email"></strong>. A municipal admin needs to approve your account before you can see collection data.</p>
         <div class="gate-actions">
+        <button class="btn btn-outline btn-xs" id="apply-driver-pending" type="button" hidden>Apply as driver</button>
           <button class="btn btn-primary" id="btn-gate-recheck" type="button">Check again</button>
           <button class="btn btn-quiet btn-gate-signout" type="button">Sign out</button>
         </div>
@@ -134,6 +135,7 @@
       </nav>
 
       <div class="topbar-actions">
+        <button class="btn btn-outline btn-xs" id="apply-driver-resident" type="button" hidden>Apply as driver</button>
         <button class="btn btn-outline btn-xs" id="btn-open-municipal" type="button" hidden>Open Municipal Admin Dashboard</button>
         <button class="demo-pill" id="btn-demo-pill" type="button" title="Sample data in this tab only. Nothing is saved or shared. Click to leave the demo and sign in.">Demo</button>
         <div class="quiet-pill" title="Loudspeaker announcements replaced by quiet geofenced alerts">
@@ -543,6 +545,11 @@
 
         <!-- People -->
         <div class="ctl-pane active" data-pane="people">
+          <section class="card" id="driver-reviews" hidden>
+            <div class="card-head"><h2 class="card-title">Driver applications <span id="driver-review-count"></span></h2>
+              <button class="btn btn-outline btn-xs" type="button" id="driver-refresh">Refresh</button></div>
+            <div class="modal-body" id="driver-review-list" aria-live="polite"></div>
+          </section>
           <div class="ctl-banner" id="ctl-pending-banner" hidden>
             <span class="ctl-banner-dot" aria-hidden="true"></span>
             <span id="ctl-pending-text"></span>
@@ -757,6 +764,20 @@
   </div>
 
   <!-- ══ Modal: Away-from-home pickup ═══════════════════════════════════ -->
+  <dialog class="modal" id="driver-application" aria-labelledby="driver-application-title" style="margin:auto">
+    <div class="modal-head"><h2 class="modal-title" id="driver-application-title">Driver application</h2>
+      <button type="button" class="btn btn-quiet" id="driver-close">Close</button></div>
+    <div class="modal-body"><p id="driver-identity"></p><p id="driver-status" role="status"></p></div>
+    <form id="driver-form" hidden>
+      <div class="modal-body">
+        <label class="field"><span>Contact number</span><input class="input" name="phone" type="tel" maxlength="30" required></label>
+        <label class="field"><span>Preferred ward</span><input class="input" name="ward" maxlength="100" required></label>
+        <label class="field"><span>Driving licence type</span><input class="input" name="licence_type" placeholder="As shown on your licence" maxlength="100" required></label>
+        <label class="field"><span>Driving experience</span><input class="input" name="experience" placeholder="For example, New driver or 2 years driving a truck" maxlength="120" required></label>
+      </div>
+      <div class="modal-foot"><button class="btn btn-primary" type="submit">Submit application</button></div>
+    </form>
+  </dialog>
   <div class="modal-overlay" id="pickup-modal">
     <div class="modal" role="dialog" aria-modal="true" aria-labelledby="pickup-modal-title">
       <div class="modal-head">
@@ -1073,6 +1094,7 @@
   <script src="/js/locationPicker.js"></script>
   <script src="/js/app.js"></script>
   <script src="/js/controlPanel.js"></script>
+  <script src="/js/driverApplications.js"></script>
   <script src="/js/auth.js"></script>
 </body>
 </html>
