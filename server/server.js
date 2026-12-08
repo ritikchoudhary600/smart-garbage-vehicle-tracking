@@ -19,7 +19,7 @@ const PORT = process.env.PORT || 3000;
 const PUBLIC_DIR = path.join(__dirname, '..', 'public');
 
 // With Supabase configured, /js/config.js is generated from the environment;
-// otherwise the committed file (empty values = offline demo) is served.
+// otherwise the committed file (empty values disable sign-in) is served.
 const supabaseEnv = buildConfig.readSupabaseEnv();
 buildConfig.validate(supabaseEnv);
 const CONFIG_JS = supabaseEnv.url && supabaseEnv.key ? buildConfig.renderConfig(supabaseEnv) : null;
@@ -333,10 +333,9 @@ server.listen(PORT, () => {
   console.log(`📱 Resident App:      http://localhost:${PORT}#resident`);
   console.log(`🚛 Driver App:        http://localhost:${PORT}#driver`);
   console.log(`🏛️ Admin Dashboard:   http://localhost:${PORT}#admin`);
-  console.log(`🔀 Split Demo Mode:   http://localhost:${PORT}#split`);
   console.log(CONFIG_JS
     ? `🔐 Supabase:          ${supabaseEnv.url} (Google sign-in on)`
-    : `🧪 Supabase:          not configured, serving the offline demo (see .env.example)`);
+    : `🧪 Supabase:          not configured, sign-in unavailable (see .env.example)`);
   console.log(`================================================================`);
 });
 

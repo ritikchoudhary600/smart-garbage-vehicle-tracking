@@ -4,7 +4,6 @@
 
   const cfg = window.APP_CONFIG || {};
   const configured = Boolean(cfg.supabaseUrl && cfg.supabaseKey);
-  const DEMO_KEY = 'sgt.demoSession';
 
   const byId = (id) => document.getElementById(id);
 
@@ -70,34 +69,6 @@
     window.app.init();
   }
 
-  // The demo lasts for this tab only (a reload stays in it; a new visit shows
-  // the sign-in page again), and never grants Admin access
-  function demoRemembered() {
-    try { return sessionStorage.getItem(DEMO_KEY) === '1'; } catch (e) { return false; }
-  }
-  function forgetDemo() {
-    try { sessionStorage.removeItem(DEMO_KEY); localStorage.removeItem(DEMO_KEY); } catch (e) { /* storage unavailable */ }
-  }
-
-  function launchDemo() {
-    if (window.app) {
-      document.body.classList.remove('is-gated');
-      return;
-    }
-    try { sessionStorage.setItem(DEMO_KEY, '1'); } catch (e) { /* storage unavailable */ }
-    Auth.mode = 'demo';
-    const store = window.AppDataStore;
-    const demoProfile = {
-      id: 'demo-visitor',
-      fullName: 'Demo Visitor',
-      email: 'demo@ward4.local',
-      role: 'demo',
-      status: 'active',
-      avatarUrl: null,
-    };
-    return launch(demoProfile, store);
-  }
-
   let entering = false;
   async function enter(targetHash = '') {
     if (entering) return;
@@ -135,7 +106,7 @@
       }
       byId('apply-driver-resident').hidden = profile.role !== 'resident';
       if (profile.role === 'admin') window.DriverApplications.openReview();
-      const route = window.AppDataStore.simulation.route;
+      const route = window.SIMULATION_ROUTE;
       await launch(profile, new window.SupabaseStore(Auth.client, profile, route), targetHash);
     } catch (err) {
       entering = false;
@@ -148,7 +119,7 @@
   async function signInWithGoogle() {
     if (!configured) {
       showGate('signin', {
-        message: 'Google sign-in turns on once Supabase is connected (see README, "Deploy on Supabase"). You can explore the Resident & Driver demo meanwhile.',
+        message: 'Google sign-in turns on once Supabase is connected (see README, "Deploy on Supabase").',
       });
       return;
     }
@@ -169,9 +140,8 @@
 
   async function signOut() {
     if (window.DeviceAccess) window.DeviceAccess.stopLiveTracking();
-    if (window.AppSimulatorEngine) window.AppSimulatorEngine.stop();
-    forgetDemo();
-    if (Auth.mode !== 'demo' && configured && Auth.client) await Auth.client.auth.signOut({ scope: 'local' });
+    if (window.AppDataStore?.simulation.isRunning) window.AppSimulatorEngine.stop();
+    if (configured && Auth.client) await Auth.client.auth.signOut({ scope: 'local' });
     window.location.replace(window.location.pathname);
   }
 
@@ -179,19 +149,14 @@
   async function start() {
     byId('btn-google-signin').addEventListener('click', () => signInWithGoogle());
     byId('btn-open-municipal').addEventListener('click', openDashboard);
-    byId('btn-demo').addEventListener('click', () => { launchDemo(); });
     document.querySelectorAll('.btn-gate-signout').forEach(b => b.addEventListener('click', signOut));
     byId('btn-gate-recheck').addEventListener('click', () => enter());
 
 
-    const gate = byId('auth-gate');
-    gate.classList.toggle('is-demo', !configured);
-    try { localStorage.removeItem(DEMO_KEY); } catch (e) { /* older versions kept the demo flag here */ }
-
     const target = ['#admin', '#control'].includes(window.location.hash) ? window.location.hash : '';
 
     if (!configured) {
-      return demoRemembered() ? launchDemo() : showGate('signin');
+      return showGate('signin');
     }
 
     if (!window.supabase || !window.supabase.createClient) {
@@ -214,7 +179,6 @@
     if (error) return showGate('signin', { message: error.message });
 
     Auth.client.auth.onAuthStateChange((event, session) => {
-      if (Auth.mode === 'demo') return;
       if (event === 'SIGNED_OUT') {
         window.location.replace(window.location.pathname);
       } else if (event === 'SIGNED_IN' && session && !Auth.session) {
@@ -224,11 +188,10 @@
     });
 
     if (data.session) {
-      forgetDemo();
       Auth.session = data.session;
       return enter(target);
     }
-    return demoRemembered() ? launchDemo() : showGate('signin');
+    return showGate('signin');
   }
 
   window.addEventListener('DOMContentLoaded', () => {

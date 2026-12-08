@@ -1,7 +1,7 @@
 /**
  * config.js — where the app finds Supabase
  *
- * Leave both values empty to run the offline demo (no sign-in, nothing saved).
+ * Configure both values to enable Google sign-in.
  *  - Locally, `npm start` serves this file from SUPABASE_URL / SUPABASE_ANON_KEY
  *    in .env instead, so you normally never edit it.
  *  - On Vercel, the build step (scripts/build-config.js) rewrites it from the

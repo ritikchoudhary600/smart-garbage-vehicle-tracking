@@ -229,7 +229,7 @@ test('Browser geofence transitions Outside Zone -> Approaching -> Alert Triggere
   sandbox.window.window = sandbox.window;
   vm.createContext(sandbox);
 
-  for (const f of ['public/js/geoUtils.js', 'public/js/routeData.js', 'public/js/dataStore.js', 'public/js/simulatorEngine.js']) {
+  for (const f of ['public/js/geoUtils.js', 'public/js/routeData.js', 'test/fixtures/browserStore.js', 'public/js/simulatorEngine.js']) {
     vm.runInContext(fs.readFileSync(path.join(__dirname, '..', f), 'utf8'), sandbox, { filename: f });
   }
 
@@ -286,18 +286,18 @@ test('Browser geofence transitions Outside Zone -> Approaching -> Alert Triggere
 });
 
 // 13. Admin Login & Protected Route Static Guards
-test('Frontend auth blocks demo/resident/driver from Admin Dashboard and exposes no plain-text passwords', () => {
+test('Frontend auth blocks guest/resident/driver from Admin Dashboard and exposes no plain-text passwords', () => {
   const fs = require('node:fs');
   const path = require('node:path');
   const authCode = fs.readFileSync(path.join(__dirname, '..', 'public/js/auth.js'), 'utf8');
   const appCode = fs.readFileSync(path.join(__dirname, '..', 'public/js/app.js'), 'utf8');
   const htmlCode = fs.readFileSync(path.join(__dirname, '..', 'public/index.html'), 'utf8');
 
-  // Demo profile must not have role: 'admin'
-  assert.ok(!/launchDemo[\s\S]*role:\s*['"]admin['"]/.test(authCode), 'Demo mode must not launch with admin role');
+  // No guest or remembered-demo entry point.
+  assert.ok(!/launchDemo|demoRemembered|sgt\.demoSession/.test(authCode), 'Guests must sign in');
   assert.ok(authCode.includes("provider: 'google'") && !authCode.includes('signInWithPassword'), 'Municipal sign-in uses Google only');
   assert.ok(authCode.includes("rpc('open_municipal_admin_session')") && authCode.includes('result.data !== true'), 'Admin login must verify admin role');
-  assert.ok(/demo:\s*\[\s*['"]resident['"],\s*['"]driver['"],\s*['"]split['"]\s*\]/.test(appCode), 'Demo views must exclude admin & control');
+  assert.ok(!/data-role="split"|id="btn-demo"|id="split-view"/.test(htmlCode) && !appCode.includes("'split'"), 'Guest and split views are removed');
   assert.ok(htmlCode.includes('id="btn-open-municipal"') && !htmlCode.includes('id="btn-admin-google"') && !htmlCode.includes('id="admin-login-form"'), 'Show Google sign-in without a password form');
   assert.ok(!/admin-signup|admin-register/i.test(htmlCode), 'Public admin registration must not exist');
 });

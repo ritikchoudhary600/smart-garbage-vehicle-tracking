@@ -1,9 +1,7 @@
 /**
  * app.js — Main frontend controller
  * Works identically on localhost (Node server) and on a static host (Vercel).
- * Talks to window.AppDataStore, which is either the offline demo store
- * (dataStore.js) or the Supabase store (supabaseStore.js); both broadcast
- * the same window CustomEvents. auth.js creates the app after sign-in.
+ * auth.js starts the Supabase-backed app after sign-in.
  */
 (function () {
   'use strict';
@@ -73,12 +71,11 @@
   const { effectiveAlertRadius, formatMeters, computeZoneStatus } = window.GeoUtils;
 
   const ROLE_VIEWS = {
-    admin:    ['resident', 'driver', 'admin', 'split', 'control'],
-    demo:     ['resident', 'driver', 'split'],
+    admin:    ['resident', 'driver', 'admin', 'control'],
     driver:   ['driver'],
     resident: ['resident'],
   };
-  const ROLE_LABELS = { admin: 'Admin', demo: 'Demo', driver: 'Driver', resident: 'Resident', pending: 'Waiting for approval' };
+  const ROLE_LABELS = { admin: 'Admin', driver: 'Driver', resident: 'Resident', pending: 'Waiting for approval' };
 
   const ICONS = {
     notifications: '<svg viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></svg>',
@@ -109,13 +106,12 @@
 
     get store()  { return window.AppDataStore; }
     get state()  { return this.store.getState(); }
-    get isDemo() { return this.store.mode === 'demo'; }
 
-    // Admins and demo visitors can drive the simulated vehicle; drivers only the one assigned to them
+    // Admins can drive the simulated vehicle; drivers only the one assigned to them
     get canDrive() {
       const v = this.state.vehicles[0];
       if (!v) return false;
-      if (this.role === 'admin' || this.isDemo) return true;
+      if (this.role === 'admin') return true;
       return this.role === 'driver' && v.driverId === this.profile.id;
     }
 
@@ -162,7 +158,6 @@
       qsa('.role-tab').forEach(btn => { btn.hidden = !this.views.includes(btn.dataset.role); });
       document.body.classList.toggle('single-view', this.views.length === 1);
       document.body.classList.toggle('no-sim', this.role === 'resident');
-      document.body.classList.toggle('is-demo', this.isDemo);
       document.body.dataset.role = this.role;
       qs('.brand').setAttribute('href', `#${this.views[0]}`);
     }
@@ -473,11 +468,11 @@
         ? `<img src="${esc(p.avatarUrl)}" alt="" referrerpolicy="no-referrer">`
         : esc(initials(p.fullName, p.email));
       setText('#user-name', p.fullName || p.email);
-      setText('#user-email', this.isDemo ? 'Offline demo · nothing is saved' : p.email);
+      setText('#user-email', p.email);
       const badge = byId('user-role');
       badge.textContent = ROLE_LABELS[p.role] || p.role;
       badge.dataset.role = p.role;
-      setText('#sign-out-label', this.isDemo ? 'Leave demo' : 'Sign out');
+      setText('#sign-out-label', 'Sign out');
 
       const btn = byId('btn-user-menu');
       btn.addEventListener('click', (e) => {
@@ -491,7 +486,6 @@
         if (!e.target.closest('.user-menu')) this._closeUserMenu();
       });
       byId('btn-sign-out').addEventListener('click', () => window.Auth.signOut());
-      byId('btn-demo-pill').addEventListener('click', () => window.Auth.signOut());   // leave the demo
       const adminLogoutBtn = byId('btn-admin-logout');
       if (adminLogoutBtn) adminLogoutBtn.addEventListener('click', () => window.Auth.signOut());
       byId('btn-open-permissions').addEventListener('click', () => {
@@ -802,11 +796,11 @@
       });
     }
 
-    // Admins and demo visitors pick the driver on duty; drivers just see their own name
+    // Admins pick the driver on duty; drivers just see their own name
     _populateDriverSelect() {
       const sel = byId('driver-profile-select');
       const v = this.state.vehicles[0];
-      sel.hidden = (this.role !== 'admin' && !this.isDemo) || !v;
+      sel.hidden = (this.role !== 'admin') || !v;
       if (sel.hidden) return;
       const drivers = this.state.profiles.filter(p => p.role === 'driver' && p.status === 'active');
       const opts = [];
@@ -980,24 +974,23 @@
       this._updateMaps();
     }
 
-    /* ── Resident view (also feeds the split view) ─────────────────────── */
+    /* ── Resident view ─────────────────────── */
     _residentVehicle() {
       const v = this.state.vehicles[0];
-      if (this.isDemo) return v;
       if (!v || v.trackingMode !== 'live_gps' || !Number.isFinite(v.lat) || !Number.isFinite(v.lon)) return null;
       const age = Date.now() - Date.parse(v.lastUpdated);
       return age >= -30000 && age <= 120000 ? v : null;
     }
 
     _liveResidentMap(id) {
-      return !this.isDemo && (id === 'resident-map-container' || id === 'split-map-container');
+      return id === 'resident-map-container';
     }
 
     _updateResidentView() {
       const vehicle = this._residentVehicle();
-      setText('.resident-location-source', this.isDemo ? 'Demo' : vehicle ? 'Live GPS' : 'Waiting for driver location');
+      setText('.resident-location-source', vehicle ? 'Live GPS' : 'Waiting for driver location');
       const house   = this._selectedHouse();
-      qsa('#resident-view, #split-view').forEach(v => v.classList.toggle('no-house', !house));
+      qsa('#resident-view').forEach(v => v.classList.toggle('no-house', !house));
 
       // Activity — this household's events plus ward-wide broadcasts
       const mine = this.state.notifications.filter(n => n.houseNo === 'ALL' || (house && n.houseNo === house.houseNo));
@@ -1135,7 +1128,7 @@
       setText('#drv-route-pct',  live ? '—' : `${pct}%`);
 
       // Open pickup queue, nearest first
-      const canWork = this.role === 'admin' || this.role === 'driver' || this.isDemo;
+      const canWork = this.role === 'admin' || this.role === 'driver';
       const open = this.state.pickupRequests
         .filter(r => r.status === 'Pending' || r.status === 'Accepted')
         .sort((a, b) => (a.distanceToVehicle || 0) - (b.distanceToVehicle || 0));
@@ -1345,7 +1338,7 @@
       const v = liveResident ? this._residentVehicle() : this.state.vehicles[0];
       const truck = v && v.lat != null ? [v.lat, v.lon] : null;
 
-      if (id === 'resident-map-container' || id === 'split-map-container') {
+      if (id === 'resident-map-container') {
         const anchor = this._residentZoneAnchor();
         if (anchor) {
           const home = anchor.center;
@@ -1377,7 +1370,7 @@
     }
 
     _initMaps() {
-      const ids = ['resident-map-container', 'driver-map-container', 'admin-map-container', 'split-map-container'];
+      const ids = ['resident-map-container', 'driver-map-container', 'admin-map-container'];
       const fullRoute = this._roadLine(this.state.simulation.route.length - 1);
 
       for (const id of ids) {
@@ -1440,7 +1433,7 @@
       const house = this._selectedHouse();
       const ownRadius = house ? this._houseRadius(house) : null;
       for (const [id, inst] of Object.entries(this.maps)) {
-        const isResidentMap = id === 'resident-map-container' || id === 'split-map-container';
+        const isResidentMap = id === 'resident-map-container';
         const focus = this._mapFocus(id);
         inst.setFocus(focus.points, focus.key);
         inst.setZoneRadius(isResidentMap ? ownRadius : null);

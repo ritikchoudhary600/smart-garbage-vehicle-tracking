@@ -39,3 +39,27 @@ window.ROUTE_DATA = {
   ],
   houses: { h88: [12.93627, 77.62593], h102: [12.93931, 77.63051] },
 };
+
+(function () {
+  const WAYPOINT_LABELS = [
+    'Route start · 1.3 km from House 125',
+    'South Gate approach · 1.1 km',
+    'Entering Palm Avenue · 900 m',
+    'Passing House 88 · 720 m',
+    'Palm Crossway · 580 m',
+    'Entering 500 m geofence · 480 m',
+    'Passing House 102 · 320 m',
+    'Approaching House 125 · 150 m',
+    'Arrived at House 125',
+    'Heading towards House 144',
+    'Arrived at House 144',
+    'East Sector loop',
+    'Returning along East Sector',
+    'Completing loop',
+  ];
+  window.SIMULATION_ROUTE = window.ROUTE_DATA.waypoints.map(([lat, lon], i) => ({
+    lat, lon,
+    label: WAYPOINT_LABELS[i] || `Waypoint ${i + 1}`,
+    path: window.ROUTE_DATA.paths[i] || null,
+  }));
+})();

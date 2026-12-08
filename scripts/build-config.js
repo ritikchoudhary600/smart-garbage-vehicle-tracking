@@ -64,7 +64,7 @@ function validate({ url, key }) {
 const HEADER = `/**
  * config.js — where the app finds Supabase
  *
- * Leave both values empty to run the offline demo (no sign-in, nothing saved).
+ * Configure both values to enable Google sign-in.
  *  - Locally, \`npm start\` serves this file from SUPABASE_URL / SUPABASE_ANON_KEY
  *    in .env instead, so you normally never edit it.
  *  - On Vercel, the build step (scripts/build-config.js) rewrites it from the
@@ -97,10 +97,9 @@ if (require.main === module) {
     process.exit(1);
   }
   if (!cfg.url) {
-    console.warn('! SUPABASE_URL and SUPABASE_ANON_KEY are not set, so this build is the OFFLINE DEMO:');
-    console.warn('  no Google sign-in, and nothing is saved between visits.');
+    console.warn('! SUPABASE_URL and SUPABASE_ANON_KEY are required to enable Google sign-in.');
     console.warn(`  To connect Supabase, set both in ${where}.`);
   }
   fs.writeFileSync(OUT, renderConfig(cfg));
-  console.log(`✓ Wrote ${path.relative(ROOT, OUT)} (${cfg.url ? `Supabase: ${cfg.url}` : 'offline demo'})`);
+  console.log(`✓ Wrote ${path.relative(ROOT, OUT)} (${cfg.url ? `Supabase: ${cfg.url}` : 'sign-in unavailable'})`);
 }

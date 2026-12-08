@@ -47,7 +47,6 @@ Three portals share one live state: residents get a single quiet alert when the 
 
 - **The web page is static** (`public/`), so any static host serves it. It is ready for **Vercel** (`vercel.json`).
 - **Supabase is the backend**: Google sign-in (Supabase Auth), the database (households, fleet, pickups, notifications, settings, audit log) and live updates (Supabase Realtime). Everything is in `supabase/migrations/`. The geofence, pickup status changes and analytics run **inside the database**, so a browser can't fake them, and row-level security decides what each person can see.
-- **Offline demo mode**: with no Supabase settings, the same page runs the original in-browser engine (`public/js/dataStore.js`) and keeps everything in the tab. That is what you get from `npm start` until you add a `.env`.
 - **The Node server** (`server/`) is only for local development: it serves the page and the legacy REST + SSE demo API (see [section 12](#12-legacy-rest--sse-api)). It is not deployed.
 
 ```
@@ -173,9 +172,6 @@ Camera and microphone are not used. A blocked permission shows how to allow it a
 - Fleet map, plus a 85 dB loudspeaker vs. 25 dB chime comparison.
 - Tables for fleet telemetry, households (distance, geofence state, bins), away-from-home pickups and driver issue reports.
 
-### Split demo
-- The resident panel and the driver's live map and pickup queue side by side, so one click shows the truck moving and the resident being alerted at the same time.
-
 ### GPS route simulator
 - A floating control bar: play/pause, step back/forward, reset and `1×` / `2×` / `4×` speed.
 - Quick jumps, each exactly the labelled straight-line distance from House 125:
@@ -242,20 +238,19 @@ All colours are CSS variables in `:root` at the top of `public/css/styles.css`.
 - An internet connection for map tiles, fonts and the MapLibre and Supabase libraries (loaded from CDNs).
 - For the database: a Supabase project, or Docker plus the Supabase CLI (`npx supabase`) for a local copy.
 
-### Run locally: offline demo
+### Run locally
 
 ```bash
 npm start
 ```
 
-On Windows you can also double-click `start.bat`. Then open http://localhost:3000 and choose **Explore the offline demo**: you are a demo admin with demo people, and nothing is saved. Set the `PORT` environment variable to use a different port.
+On Windows you can also double-click `start.bat`. Open http://localhost:3000 and sign in with Google after configuring Supabase.
 
 | Portal | URL |
 |---|---|
 | Resident | http://localhost:3000/#resident |
 | Driver | http://localhost:3000/#driver |
 | Municipal | http://localhost:3000/#admin |
-| Split demo | http://localhost:3000/#split |
 | Control room | http://localhost:3000/#control |
 
 ### Run locally against Supabase
@@ -342,7 +337,7 @@ The code is ready for Vercel; nothing in this repository is linked to a Vercel a
    - `SUPABASE_URL` = `https://<project-ref>.supabase.co`
    - `SUPABASE_ANON_KEY` = the anon / publishable key
 
-   Until both are set, the site deploys as the **offline demo** (the build log says so). Environment variables only reach new builds, so **redeploy** after adding or changing them.
+   Set both values to enable sign-in. Environment variables only reach new builds, so **redeploy** after adding or changing them.
 3. Deploy. `vercel.json` already sets everything else:
    - **Build command** `node scripts/build-config.js` writes `public/js/config.js` from those two variables. It **fails the build** on a real mistake: only one of the two set, a malformed URL, or the service-role / secret key pasted instead of the anon key.
    - **Output directory** `public/` (`server/`, `supabase/` and `test/` are not served).
@@ -372,10 +367,9 @@ project/
 │   ├── favicon.svg            Logo mark for the browser tab
 │   ├── css/styles.css         Design system: colour tokens, typography, layout (see section 6)
 │   └── js/
-│       ├── config.js          Supabase URL + anon key (generated; empty = offline demo)
+│       ├── config.js          Supabase URL + anon key (generated; required for sign-in)
 │       ├── auth.js            Google sign-in, approval / suspended screens, start-up
-│       ├── supabaseStore.js   Data from Supabase + Realtime (same API as dataStore.js)
-│       ├── dataStore.js       Offline demo engine: geofence, pickups, analytics, demo people
+│       ├── supabaseStore.js   Data from Supabase + Realtime
 │       ├── controlPanel.js    Control room: people, fleet, households, settings, audit log
 │       ├── deviceAccess.js    Location, notifications, sound, wake lock, live GPS
 │       ├── locationPicker.js  Map pin for a household's gate (current location, drag, tap)
@@ -446,27 +440,7 @@ Served by `server/server.js` for local experiments and used by `npm test`. It ke
 
 ---
 
-## 13. Demo script
-
-1. **Open the split view:** http://localhost:3000/#split (in the offline demo, or signed in as an admin). Click anywhere once so the browser allows sound.
-2. **Start far away:** in the simulator bar click **1.3 km Start**. The resident panel shows 1.30 km, the heading and an ETA.
-3. **Approach:** click **900 m Palm Ave**, then **720 m House 88**, or press play and watch the truck drive along real streets with its trail.
-4. **Trigger the geofence:** click **480 m · Geofence trigger**.
-   - The resident panel shows *"Collection vehicle approaching"* with the exact distance.
-   - A soft three-note chime plays instead of a loudspeaker.
-   - The *blasts spared* counter in the top bar goes up by one for every household now inside the zone (Houses 88 and 102 are alerted on the way too).
-5. **Away-from-home pickup:** click **Request pickup**, add instructions and submit. The request appears at once in the driver queue with its distance.
-6. **Collect it:** in the driver queue click **Mark as collected**. A confirmation ding plays, the resident's tracker moves to *Collected*, and the activity feed confirms it.
-7. **Bins ready:** click **Mark garbage ready**. The household appears under *Bins ready at gate* in the Driver view.
-8. **Delay notice:** in the Driver view click **Report issue** and broadcast it. Every resident's activity feed shows the notice, and the Municipal view marks the route as delayed.
-9. **Municipal dashboard:** open **Municipal** to review announcements avoided, decibel-hours saved, efficiency, the fleet map and the tables.
-10. **Households:** switch households from the dropdown in the Resident view, or click **Register** to add one with its own coordinates. Under **Alert me at**, pick **1 km** and jump to **900 m Palm Ave**: House 125 is alerted there, which it wouldn't be at the default 500 m.
-11. **Control room:** open **Control**. Approve the person waiting under **People**, assign a different driver to GV-04 under **Fleet**, change the default alert distance or the allowed range under **Settings** (the ring and labels update everywhere), then open **Audit log** to see each change with before → after values.
-12. **Permissions:** open the account menu (your initials, top right) › **Device permissions** to allow notifications, location and the chime. In the Driver view, **Share live location** drives the truck from your device's GPS.
-
----
-
-## 14. Credits
+## 13. Credits
 
 - Map data © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors; tiles by [OpenFreeMap](https://openfreemap.org) using the [OpenMapTiles](https://openmaptiles.org) schema.
 - Map rendering by [MapLibre GL JS](https://maplibre.org); route geometry from [OSRM](https://project-osrm.org).

@@ -57,12 +57,6 @@
 
         <p class="gate-error" id="gate-error" role="alert" hidden></p>
 
-        <div class="gate-demo">
-          <div class="gate-or"><span>or</span></div>
-          <button class="btn btn-quiet gate-demo-btn" id="btn-demo" type="button">Explore Resident &amp; Driver demo</button>
-          <p class="gate-note">Try Resident, Driver and Split views with sample data. The Municipal Admin Dashboard requires verified Admin login.</p>
-        </div>
-
         <ul class="gate-roles">
           <li><strong>Residents</strong> get a quiet alert and request pickups</li>
           <li><strong>Drivers</strong> share GPS and work the pickup queue</li>
@@ -130,14 +124,12 @@
         <button class="seg role-tab active" data-role="resident">Resident</button>
         <button class="seg role-tab" data-role="driver">Driver</button>
         <button class="seg role-tab" data-role="admin">Municipal</button>
-        <button class="seg role-tab" data-role="split">Split demo</button>
         <button class="seg role-tab" data-role="control">Control</button>
       </nav>
 
       <div class="topbar-actions">
         <button class="btn btn-outline btn-xs" id="apply-driver-resident" type="button" hidden>Apply as driver</button>
         <button class="btn btn-outline btn-xs" id="btn-open-municipal" type="button" hidden>Open Municipal Admin Dashboard</button>
-        <button class="demo-pill" id="btn-demo-pill" type="button" title="Sample data in this tab only. Nothing is saved or shared. Click to leave the demo and sign in.">Demo</button>
         <div class="quiet-pill" title="Loudspeaker announcements replaced by quiet geofenced alerts">
           <span class="live-dot" aria-hidden="true"></span>
           <span class="mono" id="badge-announcements-spared">138</span>
@@ -447,78 +439,6 @@
               <thead><tr><th>Report</th><th>Vehicle</th><th>Driver</th><th>Issue</th><th>Details</th><th>Locality</th><th>Reported</th></tr></thead>
               <tbody id="admin-emergency-tbody"></tbody>
             </table>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- ══ 4. Split demo ═════════════════════════════════════════════════ -->
-    <section class="view" id="split-view">
-      <div class="workspace">
-        <aside class="panel">
-          <div class="split-tag">Resident</div>
-          <div class="notice notice-cta needs-no-house">
-            <p>No household to show yet. Register one first.</p>
-            <button class="btn btn-primary btn-sm btn-open-register" type="button">Register household</button>
-          </div>
-          <div class="res-identity needs-house">
-            <div class="eyebrow">Household <span class="val-res-house">#125</span></div>
-            <h1 class="res-name val-res-name">Priya Sharma</h1>
-            <p class="res-address val-res-address"></p>
-          </div>
-
-          <div class="alert geofence-alert-box" role="status">
-            <span class="alert-ring" aria-hidden="true"></span>
-            <div>
-              <div class="alert-title">Collection vehicle approaching</div>
-              <p class="alert-text">Garbage collection vehicle is approximately 500 metres away. Please keep your garbage ready. (<span class="val-res-distance">500 m</span> away)</p>
-            </div>
-          </div>
-
-          <div class="hero hero-compact needs-house">
-            <div class="hero-top-row" style="margin-bottom: 6px;">
-              <span class="eyebrow">500 m home zone</span>
-              <span class="zone-status-pill val-zone-status" data-status="outside">Outside Zone</span>
-            </div>
-            <div class="hero-value"><span class="val-res-distance-num">1.30</span><span class="hero-unit val-res-distance-unit">km</span></div>
-            <div class="track">
-              <div class="track-fill distance-progress"></div>
-              <span class="track-mark geofence-mark" style="left: 64.3%;"></span>
-            </div>
-          </div>
-
-          <dl class="stats needs-house">
-            <div><dt>Heading</dt><dd class="val-res-direction">—</dd></div>
-            <div><dt>Arrival</dt><dd class="val-res-eta">—</dd></div>
-          </dl>
-
-          <div class="actions needs-house">
-            <button class="btn btn-ready btn-garbage-ready"><span class="btn-dot" aria-hidden="true"></span><span class="btn-label">Mark garbage ready</span></button>
-            <button class="btn btn-outline btn-open-pickup-modal">Request pickup</button>
-          </div>
-
-          <section class="block needs-house">
-            <h2 class="block-title">Pickup requests</h2>
-            <div class="resident-pickup-tracker-wrapper"></div>
-          </section>
-          <section class="block">
-            <h2 class="block-title">Activity</h2>
-            <div class="resident-notifications-list"></div>
-          </section>
-        </aside>
-
-        <div class="split-right">
-          <div class="map-shell">
-            <div class="split-tag split-tag-floating">Driver</div>
-            <div class="map" id="split-map-container"></div>
-            <div class="map-hud">
-              <div><span class="hud-label">Speed</span><span class="hud-value val-drv-speed">—</span></div>
-              <div><span class="hud-label">Heading</span><span class="hud-value val-drv-heading">—</span></div>
-            </div>
-          </div>
-          <div class="card">
-            <div class="card-head"><h2 class="card-title">Driver pickup queue</h2></div>
-            <div class="pickup-queue-container queue-scroll"></div>
           </div>
         </div>
       </div>
@@ -1085,7 +1005,6 @@
   <script src="/js/config.js"></script>
   <script src="/js/geoUtils.js"></script>
   <script src="/js/routeData.js"></script>
-  <script src="/js/dataStore.js"></script>
   <script src="/js/supabaseStore.js"></script>
   <script src="/js/simulatorEngine.js"></script>
   <script src="/js/audioChime.js"></script>

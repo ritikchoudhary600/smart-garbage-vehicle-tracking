@@ -20,27 +20,7 @@
   // Waypoints come from routeData.js (snapped to real roads). Waypoints 0–7 sit
   // at exactly the labelled distances from House 125, so the quick-jump chips
   // match what the resident view shows; each carries the road path that leads to it.
-  const WAYPOINT_LABELS = [
-    'Route start · 1.3 km from House 125',
-    'South Gate approach · 1.1 km',
-    'Entering Palm Avenue · 900 m',
-    'Passing House 88 · 720 m',
-    'Palm Crossway · 580 m',
-    'Entering 500 m geofence · 480 m',
-    'Passing House 102 · 320 m',
-    'Approaching House 125 · 150 m',
-    'Arrived at House 125',
-    'Heading towards House 144',
-    'Arrived at House 144',
-    'East Sector loop',
-    'Returning along East Sector',
-    'Completing loop',
-  ];
-  const SIMULATION_ROUTE = window.ROUTE_DATA.waypoints.map(([lat, lon], i) => ({
-    lat, lon,
-    label: WAYPOINT_LABELS[i] || `Waypoint ${i + 1}`,
-    path: window.ROUTE_DATA.paths[i] || null,
-  }));
+  const SIMULATION_ROUTE = window.SIMULATION_ROUTE;
   const [H88_LAT, H88_LON]   = window.ROUTE_DATA.houses.h88;
   const [H102_LAT, H102_LON] = window.ROUTE_DATA.houses.h102;
 
