@@ -110,6 +110,7 @@
       Auth.profile = profile;
       Auth.mode = 'supabase';
       if (profile.status === 'suspended') { entering = false; return showGate('suspended', { email: profile.email }); }
+      if (profile.role === 'pending') byId('apply-driver-pending').hidden = false;
       if (profile.role === 'pending')     { entering = false; return showGate('pending',   { email: profile.email }); }
 
       if (targetHash) {
@@ -132,6 +133,8 @@
           profile.role = 'driver';
         }
       }
+      byId('apply-driver-resident').hidden = profile.role !== 'resident';
+      if (profile.role === 'admin') window.DriverApplications.openReview();
       const route = window.AppDataStore.simulation.route;
       await launch(profile, new window.SupabaseStore(Auth.client, profile, route), targetHash);
     } catch (err) {
