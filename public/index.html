@@ -151,6 +151,7 @@
               <div class="menu-email" id="user-email"></div>
               <span class="role-badge" id="user-role"></span>
             </div>
+            <button class="menu-item" role="menuitem" id="my-profile-open" type="button" hidden>My Profile</button>
             <button class="menu-item" role="menuitem" id="btn-open-permissions" type="button">
               <svg viewBox="0 0 24 24"><path d="M12 3l7 3v5c0 4.5-3 8.5-7 10-4-1.5-7-5.5-7-10V6z"/><path d="M9 12l2 2 4-4"/></svg>
               Device permissions
@@ -326,6 +327,7 @@
 
           <section class="block">
             <h2 class="block-title">Pickup queue <span class="block-note">Nearest first</span></h2>
+            <p id="pickup-route-status" role="status" hidden></p>
             <div class="pickup-queue-container"></div>
           </section>
 
@@ -684,6 +686,20 @@
   </div>
 
   <!-- ══ Modal: Away-from-home pickup ═══════════════════════════════════ -->
+  <dialog class="modal" id="my-profile" aria-labelledby="my-profile-title" style="margin:auto">
+    <div class="modal-head"><h2 class="modal-title" id="my-profile-title">My Profile</h2>
+      <button class="btn btn-quiet" type="button" id="my-profile-close">Close</button></div>
+    <form id="my-profile-form">
+      <div class="modal-body">
+        <label class="field"><span>Name</span><input class="input" name="fullName" maxlength="120" autocomplete="name" required></label>
+        <label class="field"><span>Phone number</span><input class="input" name="phone" type="tel" maxlength="30" autocomplete="tel"></label>
+        <label class="field"><span>Email</span><input class="input" name="email" readonly></label>
+        <label class="field"><span>Role</span><input class="input" name="role" readonly></label>
+        <p id="my-profile-status" role="status"></p>
+      </div>
+      <div class="modal-foot"><button class="btn btn-primary" type="submit">Save profile</button></div>
+    </form>
+  </dialog>
   <dialog class="modal" id="driver-application" aria-labelledby="driver-application-title" style="margin:auto">
     <div class="modal-head"><h2 class="modal-title" id="driver-application-title">Driver application</h2>
       <button type="button" class="btn btn-quiet" id="driver-close">Close</button></div>

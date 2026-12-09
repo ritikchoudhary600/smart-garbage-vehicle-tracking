@@ -98,11 +98,9 @@
         }
       } else {
         const approval = await Auth.client.rpc('can_open_municipal_dashboard');
-        byId('btn-open-municipal').hidden = Boolean(approval.error) || approval.data !== true;
-        if (profile.role === 'admin') {
-          profile.regularAdminView = true;
-          profile.role = 'driver';
-        }
+        if (approval.error) throw new Error(window.SupabaseStore.friendlyError(approval.error));
+        if (approval.data === true) return openDashboard();
+        if (profile.role === 'admin') throw new Error('Municipal access could not be verified.');
       }
       byId('apply-driver-resident').hidden = profile.role !== 'resident';
       if (profile.role === 'admin') window.DriverApplications.openReview();

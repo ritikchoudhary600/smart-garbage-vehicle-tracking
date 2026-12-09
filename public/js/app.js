@@ -96,6 +96,7 @@
       this.selectedHouseNo = null;
       this.soundEnabled    = true;
       this.speed           = 1;
+      this.routeRevision = 0;
       this.maps            = {};            // containerId → MapInstance
       this._lastMapIndex   = null;
       this._lastLivePos    = null;
@@ -127,6 +128,7 @@
       this._setupResidentControls();
       this._setupDriverControls();
       this._setupUserMenu();
+      this._setupMyProfile();
       this._setupPermissions();
       this._setupLiveGps();
       this._setupAlertRange();
@@ -494,6 +496,50 @@
       });
     }
 
+    _setupMyProfile() {
+      if (!['resident', 'driver'].includes(this.role)) return;
+      const open = byId('my-profile-open');
+      const dialog = byId('my-profile');
+      const form = byId('my-profile-form');
+      const fields = form.elements;
+      const status = byId('my-profile-status');
+      const save = form.querySelector('[type=submit]');
+      open.hidden = false;
+      open.onclick = () => {
+        this._closeUserMenu();
+        const p = this.store.profile;
+        fields.fullName.value = p.fullName || '';
+        fields.phone.value = p.phone || '';
+        fields.email.value = p.email;
+        fields.role.value = ROLE_LABELS[p.role];
+        status.textContent = '';
+        dialog.showModal();
+      };
+      byId('my-profile-close').onclick = () => dialog.close();
+      form.onsubmit = async e => {
+        e.preventDefault();
+        if (save.disabled) return;
+        save.disabled = true;
+        try {
+          const { data, error } = await this.store.client.rpc('update_my_profile', {
+            p_full_name: fields.fullName.value.trim(), p_phone: fields.phone.value.trim()
+          }).single();
+          if (error) throw error;
+          const p = window.SupabaseStore.mapProfile(data);
+          Object.assign(this.profile, p);
+          this.store.profile = this.profile;
+          window.Auth.profile = this.profile;
+          setText('#user-name', p.fullName);
+          if (!p.avatarUrl) setText('#user-avatar', initials(p.fullName, p.email));
+          dialog.close();
+          this._showToast('Profile saved', '', 'success');
+          this._updateUI();
+        } catch (err) {
+          status.textContent = err.message || 'Could not save your profile. Please try again.';
+        } finally { save.disabled = false; }
+      };
+    }
+
     _closeUserMenu() {
       byId('user-menu').hidden = true;
       byId('btn-user-menu').setAttribute('aria-expanded', 'false');
@@ -780,6 +826,7 @@
       document.addEventListener('click', (e) => {
         const btn = e.target.closest('[data-action]');
         if (!btn) return;
+        if (btn.dataset.action === 'route-pickup') return this._routeToPickup(btn.dataset.id);
         const status = {
           'accept-pickup':  'Accepted',
           'collect-pickup': 'Collected',
@@ -794,6 +841,49 @@
         if (!v || !driverSel.value) return;
         this._act(() => this.store.assignDriver(v.id, driverSel.value), 'Could not change the driver', driverSel);
       });
+    }
+
+    _clearPickupRoute(message = '') {
+      this.pickupRouteRequest?.abort();
+      this.pickupRouteRequest = null;
+      this.pickupRoute = null;
+      this.maps['driver-map-container']?.drawRoute([]);
+      const status = byId('pickup-route-status');
+      status.textContent = message;
+      status.hidden = !message;
+    }
+
+    async _routeToPickup(id) {
+      this._clearPickupRoute();
+      const truck = this._residentVehicle();
+      const pickup = this.state.pickupRequests.find(r => r.id === id && r.status === 'Accepted');
+      if (!pickup) return;
+      const gate = this.state.houses.find(h => h.houseNo === pickup.houseNo) || pickup;
+      if (!this.canDrive || !truck) return this._clearPickupRoute('Share a fresh live truck location to calculate directions.');
+      if (!Number.isFinite(gate.lat) || !Number.isFinite(gate.lon)) return this._clearPickupRoute('The pickup has no saved gate location.');
+      const controller = new AbortController();
+      this.pickupRouteRequest = controller;
+      this.pickupRoute = { id, vehicleId: truck.id };
+      const status = byId('pickup-route-status');
+      status.hidden = false;
+      status.textContent = 'Finding a driving route…';
+      const timeout = setTimeout(() => controller.abort(), 12000);
+      try {
+        const coords = [truck, gate].map(p => [p.lon, p.lat].join(',')).join(';');
+        const response = await fetch('https://router.project-osrm.org/route/v1/driving/' + coords + '?overview=full&geometries=geojson', { signal: controller.signal, credentials: 'omit', referrerPolicy: 'no-referrer' });
+        if (!response.ok) throw new Error();
+        const result = await response.json();
+        const route = result.routes?.[0];
+        if (result.code !== 'Ok' || !Number.isFinite(route?.distance) || !Number.isFinite(route.duration) || !route.geometry?.coordinates?.length) throw new Error();
+        if (this.pickupRouteRequest !== controller) return;
+        const points = route.geometry.coordinates.map(([lon, lat]) => [lat, lon]);
+        Object.assign(this.pickupRoute, { points, key: String(++this.routeRevision) });
+        this.maps['driver-map-container']?.drawRoute(points);
+        status.textContent = `House #${pickup.houseNo} · ${fmtDist(route.distance)} by road · about ${Math.max(1, Math.round(route.duration / 60))} min`;
+        this._updateMaps();
+      } catch {
+        if (this.pickupRouteRequest === controller) this._clearPickupRoute('Driving directions are unavailable. Please try again.');
+      } finally { clearTimeout(timeout); }
     }
 
     // Admins pick the driver on duty; drivers just see their own name
@@ -1132,6 +1222,10 @@
       const open = this.state.pickupRequests
         .filter(r => r.status === 'Pending' || r.status === 'Accepted')
         .sort((a, b) => (a.distanceToVehicle || 0) - (b.distanceToVehicle || 0));
+      if (this.pickupRoute && (!open.some(r => r.id === this.pickupRoute.id && r.status === 'Accepted') ||
+          this._residentVehicle()?.id !== this.pickupRoute.vehicleId || !this.canDrive)) {
+        this._clearPickupRoute('Pickup route is no longer available.');
+      }
       const queueHtml = open.length
         ? open.map(r => `
             <div class="q-item${r.status === 'Accepted' ? ' is-accepted' : ''}">
@@ -1151,6 +1245,7 @@
               <div class="q-foot">Requested ${relTime(r.createdAt)}</div>
               ${canWork ? `
               <div class="q-actions">
+                ${r.status === 'Accepted' ? `<button class="btn btn-outline btn-xs" title="Calculate driving directions with OSRM" data-action="route-pickup" data-id="${esc(r.id)}">Route to pickup</button>` : ''}
                 <button class="btn btn-accent btn-xs" data-action="collect-pickup" data-id="${esc(r.id)}">Mark as collected</button>
                 ${r.status === 'Pending' ? `<button class="btn btn-outline btn-xs" data-action="accept-pickup" data-id="${esc(r.id)}">Accept</button>` : ''}
                 <button class="btn btn-danger-quiet btn-xs" data-action="miss-pickup" data-id="${esc(r.id)}">Missed</button>
@@ -1352,6 +1447,9 @@
         return truck ? { points: [truck], key: `truck:${v.id}` }
           : { points: [[-55, -160], [70, 160]], key: 'waiting' };
       }
+      if (id === 'driver-map-container' && this.pickupRoute?.points) {
+        return { points: this.pickupRoute.points, key: 'pickup-route:' + this.pickupRoute.key };
+      }
       if (id === 'driver-map-container' && truck) {
         const stops = this.state.pickupRequests
           .filter(r => (r.status === 'Pending' || r.status === 'Accepted') && near(truck, [r.lat, r.lon], NEAR_M))
@@ -1379,7 +1477,8 @@
         try {
           const [lat, lon] = this._mapFocus(id).points[0];
           const inst = window.MapManager.createMap(id, { lat, lon }, 15);
-          if (!this._liveResidentMap(id)) inst.drawRoute(fullRoute);
+          if (id === 'driver-map-container') inst.drawRoute(this.pickupRoute?.points || []);
+          else if (!this._liveResidentMap(id)) inst.drawRoute(fullRoute);
           this.maps[id] = inst;
         } catch (err) {
           console.warn(`Map init failed for ${id}:`, err);
